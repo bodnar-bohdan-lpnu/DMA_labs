@@ -1,44 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app_dependencies.dart';
+import '../../state/auth_controller.dart';
 import '../auth/login_page.dart';
 import '../home/home_page.dart';
 
-class SplashPage extends StatefulWidget {
+class SplashPage extends ConsumerWidget {
   const SplashPage({super.key});
 
   static const String route = '/';
+  static bool _bootstrapped = false;
 
   @override
-  State<SplashPage> createState() => _SplashPageState();
-}
-
-class _SplashPageState extends State<SplashPage> {
-  @override
-  void initState() {
-    super.initState();
-    _bootstrap();
-  }
-
-  Future<void> _bootstrap() async {
-    final deps = await AppDependencies.load();
-    final hasSession = await deps.authRepository.hasSession();
-    final user = await deps.authRepository.currentUser();
-    final online = await deps.connectivity.hasConnection();
-    if (!mounted) return;
-    if (hasSession && user != null) {
-      Navigator.pushReplacementNamed(
-        context,
-        HomePage.route,
-        arguments: HomeArgs(offline: !online, autoLogin: true),
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!_bootstrapped) {
+      _bootstrapped = true;
+      Future.microtask(
+        () => ref.read(authControllerProvider.notifier).bootstrap(),
       );
-    } else {
-      Navigator.pushReplacementNamed(context, LoginPage.route);
     }
-  }
 
-  @override
-  Widget build(BuildContext context) {
+    ref.listen<AuthState>(authControllerProvider, (prev, next) {
+      if (next.loading) return;
+      final target = next.user != null ? HomePage.route : LoginPage.route;
+      Navigator.pushReplacementNamed(context, target);
+      if (next.offline) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Працюємо в офлайн режимі')),
+        );
+      }
+    });
+
     return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }

@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'features/auth/login_page.dart';
 import 'features/auth/register_page.dart';
 import 'features/home/home_page.dart';
 import 'features/profile/profile_page.dart';
 import 'features/splash/splash_page.dart';
+import 'providers.dart';
 import 'theme.dart';
+import 'app_dependencies.dart';
 
-void main() {
-  runApp(const SmartPlanterApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final deps = await AppDependencies.load();
+  runApp(
+    ProviderScope(
+      overrides: [depsProvider.overrideWithValue(deps)],
+      child: const SmartPlanterApp(),
+    ),
+  );
 }
 
 class SmartPlanterApp extends StatelessWidget {

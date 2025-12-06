@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app_dependencies.dart';
+import '../../state/auth_controller.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/form_card.dart';
@@ -8,35 +9,18 @@ import '../../widgets/primary_button.dart';
 import '../home/home_page.dart';
 import 'register_page.dart';
 
-class LoginPage extends StatefulWidget {
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   static const String route = '/login';
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends ConsumerState<LoginPage> {
   late final TextEditingController emailController = TextEditingController();
   late final TextEditingController passwordController = TextEditingController();
-  late final AppDependencies deps;
-  bool loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final loaded = await AppDependencies.load();
-    if (!mounted) return;
-    setState(() {
-      deps = loaded;
-      loading = false;
-    });
-  }
 
   @override
   void dispose() {
@@ -54,20 +38,18 @@ class _LoginPageState extends State<LoginPage> {
       _show(emailError ?? passError!);
       return;
     }
-    final hasNet = await deps.connectivity.hasConnection();
-    if (!hasNet) {
-      _show('Немає інтернету. Використовуємо офлайн режим.');
-    }
-    final user = await deps.authRepository.login(
-      email: email,
-      password: password,
-    );
-    if (user == null) {
-      _show('Невірні дані або користувач не зареєстрований');
+    final authCtrl = ref.read(authControllerProvider.notifier);
+    final success = await authCtrl.login(email, password);
+    final auth = ref.read(authControllerProvider);
+    if (!success) {
+      _show(auth.error ?? 'Невірні дані або користувач не зареєстрований');
       return;
     }
     if (!mounted) return;
     Navigator.pushReplacementNamed(context, HomePage.route);
+    if (auth.offline) {
+      _show('Працюємо офлайн, дані можуть бути застарілі');
+    }
   }
 
   void _show(String message) {
@@ -78,9 +60,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    final auth = ref.watch(authControllerProvider);
     return AppShell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,7 +76,6 @@ class _LoginPageState extends State<LoginPage> {
             'Увійдіть, щоб пильнувати стан рослини.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
-          const SizedBox(height: 24),
           const SizedBox(height: 24),
           FormCard(
             child: Column(
@@ -119,11 +98,15 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                PrimaryButton(label: 'Увійти', onPressed: _login),
+                PrimaryButton(
+                  label: auth.loading ? 'Зачекайте...' : 'Увійти',
+                  onPressed: auth.loading ? null : _login,
+                ),
                 const SizedBox(height: 12),
                 TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, RegisterPage.route),
+                  onPressed: auth.loading
+                      ? null
+                      : () => Navigator.pushNamed(context, RegisterPage.route),
                   child: const Text('Створити акаунт'),
                 ),
               ],

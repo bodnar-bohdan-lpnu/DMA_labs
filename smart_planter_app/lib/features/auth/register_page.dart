@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app_dependencies.dart';
+import '../../state/auth_controller.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/form_card.dart';
@@ -8,36 +9,19 @@ import '../../widgets/primary_button.dart';
 import '../home/home_page.dart';
 import 'login_page.dart';
 
-class RegisterPage extends StatefulWidget {
+class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
 
   static const String route = '/register';
 
   @override
-  State<RegisterPage> createState() => _RegisterPageState();
+  ConsumerState<RegisterPage> createState() => _RegisterPageState();
 }
 
-class _RegisterPageState extends State<RegisterPage> {
+class _RegisterPageState extends ConsumerState<RegisterPage> {
   late final TextEditingController nameController = TextEditingController();
   late final TextEditingController emailController = TextEditingController();
   late final TextEditingController passwordController = TextEditingController();
-  late final AppDependencies deps;
-  bool loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final loaded = await AppDependencies.load();
-    if (!mounted) return;
-    setState(() {
-      deps = loaded;
-      loading = false;
-    });
-  }
 
   @override
   void dispose() {
@@ -60,14 +44,11 @@ class _RegisterPageState extends State<RegisterPage> {
       _show(validators.first!);
       return;
     }
-    try {
-      await deps.authRepository.register(
-        name: name,
-        email: email,
-        password: password,
-      );
-    } catch (err) {
-      _show(err.toString());
+    final authCtrl = ref.read(authControllerProvider.notifier);
+    final success = await authCtrl.register(name, email, password);
+    final auth = ref.read(authControllerProvider);
+    if (!success) {
+      _show(auth.error ?? 'Не вдалося зареєструватися');
       return;
     }
     if (!mounted) return;
@@ -82,9 +63,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    final auth = ref.watch(authControllerProvider);
     return AppShell(
       child: SingleChildScrollView(
         child: Column(
@@ -131,11 +110,18 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  PrimaryButton(label: 'Зареєструватися', onPressed: _submit),
+                  PrimaryButton(
+                    label: auth.loading ? 'Зачекайте...' : 'Зареєструватися',
+                    onPressed: auth.loading ? null : _submit,
+                  ),
                   const SizedBox(height: 12),
                   TextButton(
-                    onPressed: () =>
-                        Navigator.popAndPushNamed(context, LoginPage.route),
+                    onPressed: auth.loading
+                        ? null
+                        : () => Navigator.popAndPushNamed(
+                            context,
+                            LoginPage.route,
+                          ),
                     child: const Text('Маю акаунт'),
                   ),
                 ],
