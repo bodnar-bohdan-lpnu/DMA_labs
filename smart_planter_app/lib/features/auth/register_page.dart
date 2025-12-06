@@ -112,7 +112,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   const SizedBox(height: 16),
                   PrimaryButton(
                     label: auth.loading ? 'Зачекайте...' : 'Зареєструватися',
-                    onPressed: auth.loading ? null : _submit,
+                    onPressed: () {
+                      if (auth.loading) return;
+                      _submit();
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextButton(

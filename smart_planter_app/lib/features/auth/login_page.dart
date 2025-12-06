@@ -100,7 +100,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 const SizedBox(height: 16),
                 PrimaryButton(
                   label: auth.loading ? 'Зачекайте...' : 'Увійти',
-                  onPressed: auth.loading ? null : _login,
+                  onPressed: () {
+                    if (auth.loading) return;
+                    _login();
+                  },
                 ),
                 const SizedBox(height: 12),
                 TextButton(

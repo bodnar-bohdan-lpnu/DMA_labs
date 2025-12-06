@@ -41,6 +41,8 @@ dependencies:
   mqtt_client: ^10.5.0
   http: ^1.2.2
   flutter_riverpod: ^2.6.1
+  smart_planter_flash_plugin:
+    path: ../smart_planter_flash_plugin
 
 dev_dependencies:
   flutter_test:

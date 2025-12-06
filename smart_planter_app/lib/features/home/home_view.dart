@@ -19,6 +19,7 @@ class HomeView extends StatelessWidget {
     required this.onAddNote,
     required this.onEdit,
     required this.onDelete,
+    required this.onFlashToggle,
     super.key,
   });
 
@@ -30,6 +31,7 @@ class HomeView extends StatelessWidget {
   final VoidCallback onAddNote;
   final void Function(ActionItem) onEdit;
   final void Function(ActionItem) onDelete;
+  final VoidCallback onFlashToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -52,10 +54,13 @@ class HomeView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Привіт, ${user?.name ?? 'садівнику'}!',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                    GestureDetector(
+                      onLongPress: onFlashToggle,
+                      child: Text(
+                        'Привіт, ${user?.name ?? 'садівнику'}!',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(

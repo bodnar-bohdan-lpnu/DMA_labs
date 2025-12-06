@@ -46,8 +46,9 @@ class PlanterState {
 }
 
 class PlanterController extends StateNotifier<PlanterState> {
-  PlanterController(this.ref) : super(PlanterState.initial()) {
-    _init();
+  PlanterController(this.ref, {bool start = true})
+    : super(PlanterState.initial()) {
+    if (start) _init();
   }
 
   final Ref ref;

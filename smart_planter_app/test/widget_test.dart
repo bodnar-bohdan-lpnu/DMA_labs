@@ -4,8 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:smart_planter_app/app_dependencies.dart';
+import 'package:smart_planter_app/data/auth/auth_repository.dart';
 import 'package:smart_planter_app/main.dart';
+import 'package:smart_planter_app/models/user_profile.dart';
 import 'package:smart_planter_app/providers.dart';
+import 'package:smart_planter_app/services/connectivity_service.dart';
 import 'package:smart_planter_app/state/auth_controller.dart';
 import 'package:smart_planter_app/state/planter_controller.dart';
 
@@ -19,8 +22,12 @@ void main() {
       ProviderScope(
         overrides: [
           depsProvider.overrideWithValue(deps),
-          authControllerProvider.overrideWith((ref) => _FakeAuth()),
-          planterProvider.overrideWith((ref) => _FakePlanter()),
+          authControllerProvider.overrideWith(
+            (ref) =>
+                AuthController(_FakeAuthRepo(), _FakeConnectivity())
+                  ..state = const AuthState(loading: false),
+          ),
+          planterProvider.overrideWith((ref) => _FakePlanterController(ref)),
         ],
         child: const SmartPlanterApp(),
       ),
@@ -41,11 +48,45 @@ void main() {
   });
 }
 
-class _FakeAuth extends StateNotifier<AuthState> {
-  _FakeAuth() : super(const AuthState(loading: false));
+class _FakeAuthRepo implements AuthRepository {
+  @override
+  Future<UserProfile?> currentUser() async => null;
+
+  @override
+  Future<bool> hasSession() async => false;
+
+  @override
+  Future<UserProfile?> login({
+    required String email,
+    required String password,
+  }) async => null;
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<UserProfile> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    return UserProfile(name: name, email: email, passwordHash: '');
+  }
 }
 
-class _FakePlanter extends StateNotifier<PlanterState> {
-  _FakePlanter()
-    : super(PlanterState.initial().copyWith(loading: false, history: const []));
+class _FakeConnectivity extends ConnectivityService {
+  @override
+  Stream<bool> get changes => const Stream.empty();
+
+  @override
+  Future<bool> hasConnection() async => true;
+}
+
+class _FakePlanterController extends PlanterController {
+  _FakePlanterController(super.ref) : super(start: false) {
+    state = PlanterState.initial().copyWith(loading: false, history: const []);
+  }
+
+  @override
+  Future<void> refresh() async {}
 }

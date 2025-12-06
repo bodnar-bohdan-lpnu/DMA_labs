@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/action_item.dart';
 import '../../state/auth_controller.dart';
 import '../../state/planter_controller.dart';
+import '../../state/flash_controller.dart';
 import 'action_dialog.dart';
 import 'home_view.dart';
 
@@ -17,6 +18,7 @@ class HomePage extends ConsumerWidget {
     final planter = ref.watch(planterProvider);
     final planterCtrl = ref.read(planterProvider.notifier);
     final auth = ref.watch(authControllerProvider);
+    final flashCtrl = ref.read(flashControllerProvider.notifier);
 
     if (planter.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -31,6 +33,15 @@ class HomePage extends ConsumerWidget {
       onAddNote: () => _handleNote(context, planterCtrl),
       onEdit: (item) => _handleNote(context, planterCtrl, existing: item),
       onDelete: (item) => planterCtrl.deleteNote(item.id),
+      onFlashToggle: () async {
+        final ok = await flashCtrl.toggle();
+        if (!context.mounted) return;
+        if (!ok) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Ліхтар недоступний')));
+        }
+      },
     );
   }
 }
