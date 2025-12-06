@@ -37,6 +37,8 @@ dependencies:
   google_fonts: ^6.1.0
   shared_preferences: ^2.3.4
   crypto: ^3.0.7
+  connectivity_plus: ^6.1.2
+  mqtt_client: ^10.5.0
 
 dev_dependencies:
   flutter_test:

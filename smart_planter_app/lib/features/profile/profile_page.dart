@@ -5,6 +5,7 @@ import '../../models/user_profile.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/primary_button.dart';
 import '../auth/login_page.dart';
+import 'info_row.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -37,6 +38,24 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Вийти?'),
+        content: const Text('Сесія буде завершена.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Скасувати'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Вийти'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     await deps.authRepository.logout();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, LoginPage.route, (_) => false);
@@ -80,9 +99,9 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
           const SizedBox(height: 18),
-          _InfoRow(label: 'Локація', value: 'Кімната біля вікна'),
-          _InfoRow(label: 'Тип рослини', value: 'Монстера'),
-          _InfoRow(label: 'Режим поливу', value: 'Авто раз на 2 дні'),
+          const InfoRow(label: 'Локація', value: 'Кімната біля вікна'),
+          const InfoRow(label: 'Тип рослини', value: 'Монстера'),
+          const InfoRow(label: 'Режим поливу', value: 'Авто раз на 2 дні'),
           const Spacer(),
           PrimaryButton(
             label: 'Вийти',
@@ -90,46 +109,6 @@ class _ProfilePageState extends State<ProfilePage> {
             onPressed: _logout,
           ),
           const SizedBox(height: 10),
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x11000000),
-            blurRadius: 10,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Colors.black54,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
-          Text(value, style: Theme.of(context).textTheme.bodyMedium),
         ],
       ),
     );

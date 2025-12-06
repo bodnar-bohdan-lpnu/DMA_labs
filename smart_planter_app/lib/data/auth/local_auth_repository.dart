@@ -51,6 +51,12 @@ class LocalAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<bool> hasSession() async {
+    final session = await storage.read(PreferencesStorage.sessionKey);
+    return session != null && session.isNotEmpty;
+  }
+
+  @override
   Future<void> logout() async {
     await storage.delete(PreferencesStorage.sessionKey);
   }

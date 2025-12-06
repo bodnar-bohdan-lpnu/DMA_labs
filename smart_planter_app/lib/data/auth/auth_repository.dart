@@ -10,5 +10,7 @@ abstract class AuthRepository {
 
   Future<UserProfile?> login({required String email, required String password});
 
+  Future<bool> hasSession();
+
   Future<void> logout();
 }

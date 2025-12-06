@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app_dependencies.dart';
 import '../../models/action_item.dart';
+import '../../models/telemetry_reading.dart';
 import '../../models/user_profile.dart';
-import '../../widgets/app_shell.dart';
-import '../../widgets/metric_card.dart';
-import '../profile/profile_page.dart';
 import 'action_dialog.dart';
-import 'widgets/history_list.dart';
-import 'widgets/quick_actions.dart';
+import 'home_view.dart';
+
+class HomeArgs {
+  const HomeArgs({this.offline = false, this.autoLogin = false});
+
+  final bool offline;
+  final bool autoLogin;
+}
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -21,18 +27,29 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final AppDependencies deps;
-  UserProfile? user;
   final List<ActionItem> actions = [];
+  TelemetryReading reading = TelemetryReading.fallback();
+  UserProfile? user;
+  HomeArgs args = const HomeArgs();
   bool loading = true;
+  bool online = true;
+  bool initialized = false;
+  StreamSubscription<bool>? connectivitySub;
+  StreamSubscription<TelemetryReading>? mqttSub;
 
   @override
-  void initState() {
-    super.initState();
-    _init();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (initialized) return;
+    final rawArgs = ModalRoute.of(context)?.settings.arguments;
+    if (rawArgs is HomeArgs) args = rawArgs;
+    initialized = true;
+    _load();
   }
 
-  Future<void> _init() async {
+  Future<void> _load() async {
     deps = await AppDependencies.load();
+    final hasNet = await deps.connectivity.hasConnection();
     final savedActions = await deps.actionsRepository.fetchActions();
     final savedUser = await deps.authRepository.currentUser();
     if (!mounted) return;
@@ -41,7 +58,28 @@ class _HomePageState extends State<HomePage> {
       actions
         ..clear()
         ..addAll(savedActions);
+      online = args.offline ? false : hasNet;
       loading = false;
+    });
+    if (args.offline) _notify('Офлайн режим: дані можуть бути неактуальні');
+    _listenConnectivity();
+    if (online) _connectMqtt();
+  }
+
+  void _listenConnectivity() {
+    connectivitySub = deps.connectivity.changes.listen((isOnline) {
+      if (!mounted || isOnline == online) return;
+      setState(() => online = isOnline);
+      _notify(isOnline ? 'Підключення відновлено' : 'Втрачено мережу');
+      if (isOnline) _connectMqtt();
+    });
+  }
+
+  Future<void> _connectMqtt() async {
+    await deps.mqttService.connect();
+    mqttSub ??= deps.mqttService.stream.listen((data) {
+      if (!mounted) return;
+      setState(() => reading = data);
     });
   }
 
@@ -64,77 +102,33 @@ class _HomePageState extends State<HomePage> {
     await deps.actionsRepository.saveActions(actions);
   }
 
+  void _notify(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  void dispose() {
+    connectivitySub?.cancel();
+    mqttSub?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final metrics = [
-      const MetricCard(
-        title: 'Вологість ґрунту',
-        value: '68',
-        unit: '%',
-        icon: Icons.water_drop_outlined,
-      ),
-      const MetricCard(
-        title: 'Температура',
-        value: '22.4',
-        unit: '°C',
-        icon: Icons.thermostat_outlined,
-      ),
-    ];
-    return AppShell(
-      topBar: AppBar(
-        title: const Text('Головна'),
-        actions: [
-          IconButton(
-            tooltip: 'Профіль',
-            onPressed: () => Navigator.pushNamed(context, ProfilePage.route),
-            icon: const Icon(Icons.person_outline),
-          ),
-        ],
-      ),
-      child: ListView(
-        children: [
-          Text(
-            'Привіт, ${user?.name ?? 'садівнику'}!',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Слідкуй за показниками і керуй вазонком у пару тапів.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = constraints.maxWidth > 600;
-              return GridView.count(
-                crossAxisCount: isWide ? 2 : 1,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: isWide ? 2.6 : 2.3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: metrics,
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          QuickActionsCard(
-            onWater: () => _addAction(),
-            onAddNote: () => _addAction(existing: null),
-          ),
-          const SizedBox(height: 14),
-          HistoryList(
-            items: actions,
-            onEdit: (item) => _addAction(existing: item),
-            onDelete: _delete,
-          ),
-        ],
-      ),
+    return HomeView(
+      user: user,
+      online: online,
+      reading: reading,
+      actions: actions,
+      onWater: () => _addAction(),
+      onAddNote: () => _addAction(existing: null),
+      onEdit: (item) => _addAction(existing: item),
+      onDelete: _delete,
     );
   }
 }

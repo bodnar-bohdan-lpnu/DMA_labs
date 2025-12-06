@@ -54,6 +54,10 @@ class _LoginPageState extends State<LoginPage> {
       _show(emailError ?? passError!);
       return;
     }
+    final hasNet = await deps.connectivity.hasConnection();
+    if (!hasNet) {
+      _show('Немає інтернету. Використовуємо офлайн режим.');
+    }
     final user = await deps.authRepository.login(
       email: email,
       password: password,
