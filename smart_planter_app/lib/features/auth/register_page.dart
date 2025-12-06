@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../app_dependencies.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_shell.dart';
+import '../../widgets/form_card.dart';
 import '../../widgets/primary_button.dart';
 import '../home/home_page.dart';
 import 'login_page.dart';
@@ -15,9 +18,26 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  final TextEditingController nameController = TextEditingController();
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
+  late final TextEditingController nameController = TextEditingController();
+  late final TextEditingController emailController = TextEditingController();
+  late final TextEditingController passwordController = TextEditingController();
+  late final AppDependencies deps;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final loaded = await AppDependencies.load();
+    if (!mounted) return;
+    setState(() {
+      deps = loaded;
+      loading = false;
+    });
+  }
 
   @override
   void dispose() {
@@ -27,8 +47,44 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
+  Future<void> _submit() async {
+    final name = nameController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    final validators = [
+      validateName(name),
+      validateEmail(email),
+      validatePassword(password),
+    ]..removeWhere((v) => v == null);
+    if (validators.isNotEmpty) {
+      _show(validators.first!);
+      return;
+    }
+    try {
+      await deps.authRepository.register(
+        name: name,
+        email: email,
+        password: password,
+      );
+    } catch (err) {
+      _show(err.toString());
+      return;
+    }
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, HomePage.route);
+  }
+
+  void _show(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return AppShell(
       child: SingleChildScrollView(
         child: Column(
@@ -46,7 +102,7 @@ class _RegisterPageState extends State<RegisterPage> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 24),
-            _Card(
+            FormCard(
               child: Column(
                 children: [
                   TextField(
@@ -75,11 +131,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  PrimaryButton(
-                    label: 'Зареєструватися',
-                    onPressed: () =>
-                        Navigator.pushReplacementNamed(context, HomePage.route),
-                  ),
+                  PrimaryButton(label: 'Зареєструватися', onPressed: _submit),
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: () =>
@@ -92,32 +144,6 @@ class _RegisterPageState extends State<RegisterPage> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x13000000),
-            blurRadius: 12,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: child,
     );
   }
 }

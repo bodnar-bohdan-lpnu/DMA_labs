@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../app_dependencies.dart';
+import '../../utils/validators.dart';
 import '../../widgets/app_shell.dart';
+import '../../widgets/form_card.dart';
 import '../../widgets/primary_button.dart';
 import '../home/home_page.dart';
 import 'register_page.dart';
@@ -15,8 +18,25 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
+  late final TextEditingController emailController = TextEditingController();
+  late final TextEditingController passwordController = TextEditingController();
+  late final AppDependencies deps;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final loaded = await AppDependencies.load();
+    if (!mounted) return;
+    setState(() {
+      deps = loaded;
+      loading = false;
+    });
+  }
 
   @override
   void dispose() {
@@ -25,8 +45,38 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  Future<void> _login() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    final emailError = validateEmail(email);
+    final passError = validatePassword(password);
+    if (emailError != null || passError != null) {
+      _show(emailError ?? passError!);
+      return;
+    }
+    final user = await deps.authRepository.login(
+      email: email,
+      password: password,
+    );
+    if (user == null) {
+      _show('Невірні дані або користувач не зареєстрований');
+      return;
+    }
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, HomePage.route);
+  }
+
+  void _show(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return AppShell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,7 +93,8 @@ class _LoginPageState extends State<LoginPage> {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 24),
-          _Card(
+          const SizedBox(height: 24),
+          FormCard(
             child: Column(
               children: [
                 TextField(
@@ -64,11 +115,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                PrimaryButton(
-                  label: 'Увійти',
-                  onPressed: () =>
-                      Navigator.pushReplacementNamed(context, HomePage.route),
-                ),
+                PrimaryButton(label: 'Увійти', onPressed: _login),
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () =>
@@ -80,32 +127,6 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x13000000),
-            blurRadius: 12,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: child,
     );
   }
 }

@@ -1,16 +1,53 @@
 import 'package:flutter/material.dart';
 
+import '../../app_dependencies.dart';
+import '../../models/user_profile.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/primary_button.dart';
 import '../auth/login_page.dart';
 
-class ProfilePage extends StatelessWidget {
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
   static const String route = '/profile';
 
   @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  late final AppDependencies deps;
+  UserProfile? user;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    deps = await AppDependencies.load();
+    final stored = await deps.authRepository.currentUser();
+    if (!mounted) return;
+    setState(() {
+      user = stored;
+      loading = false;
+    });
+  }
+
+  Future<void> _logout() async {
+    await deps.authRepository.logout();
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, LoginPage.route, (_) => false);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final profile = user;
     return AppShell(
       topBar: AppBar(title: const Text('Профіль')),
       child: Column(
@@ -28,14 +65,14 @@ class ProfilePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Greenkeeper',
+                    profile?.name ?? 'Greenkeeper',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'demo@planter.app',
+                    profile?.email ?? 'demo@planter.app',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
@@ -50,11 +87,7 @@ class ProfilePage extends StatelessWidget {
           PrimaryButton(
             label: 'Вийти',
             icon: Icons.exit_to_app,
-            onPressed: () => Navigator.pushNamedAndRemoveUntil(
-              context,
-              LoginPage.route,
-              (_) => false,
-            ),
+            onPressed: _logout,
           ),
           const SizedBox(height: 10),
         ],

@@ -1,17 +1,74 @@
 import 'package:flutter/material.dart';
 
+import '../../app_dependencies.dart';
+import '../../models/action_item.dart';
+import '../../models/user_profile.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/metric_card.dart';
-import '../../widgets/primary_button.dart';
 import '../profile/profile_page.dart';
+import 'action_dialog.dart';
+import 'widgets/history_list.dart';
+import 'widgets/quick_actions.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
   static const String route = '/home';
 
   @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late final AppDependencies deps;
+  UserProfile? user;
+  final List<ActionItem> actions = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    deps = await AppDependencies.load();
+    final savedActions = await deps.actionsRepository.fetchActions();
+    final savedUser = await deps.authRepository.currentUser();
+    if (!mounted) return;
+    setState(() {
+      user = savedUser;
+      actions
+        ..clear()
+        ..addAll(savedActions);
+      loading = false;
+    });
+  }
+
+  Future<void> _addAction({ActionItem? existing}) async {
+    final result = await showActionDialog(context, existing: existing);
+    if (result == null) return;
+    setState(() {
+      if (existing != null) {
+        final index = actions.indexWhere((a) => a.id == existing.id);
+        if (index != -1) actions[index] = result;
+      } else {
+        actions.insert(0, result);
+      }
+    });
+    await deps.actionsRepository.saveActions(actions);
+  }
+
+  Future<void> _delete(ActionItem item) async {
+    setState(() => actions.removeWhere((e) => e.id == item.id));
+    await deps.actionsRepository.saveActions(actions);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final metrics = [
       const MetricCard(
         title: 'Вологість ґрунту',
@@ -26,7 +83,6 @@ class HomePage extends StatelessWidget {
         icon: Icons.thermostat_outlined,
       ),
     ];
-
     return AppShell(
       topBar: AppBar(
         title: const Text('Головна'),
@@ -38,11 +94,10 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ListView(
         children: [
           Text(
-            'Привіт, садівнику!',
+            'Привіт, ${user?.name ?? 'садівнику'}!',
             style: Theme.of(
               context,
             ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
@@ -68,60 +123,18 @@ class HomePage extends StatelessWidget {
             },
           ),
           const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x11000000),
-                  blurRadius: 12,
-                  offset: Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Швидкі дії',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: PrimaryButton(
-                        label: 'Полити зараз',
-                        icon: Icons.water,
-                        onPressed: () => _showStub(context),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: PrimaryButton(
-                        label: 'Історія',
-                        icon: Icons.history,
-                        onPressed: () => _showStub(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          QuickActionsCard(
+            onWater: () => _addAction(),
+            onAddNote: () => _addAction(existing: null),
+          ),
+          const SizedBox(height: 14),
+          HistoryList(
+            items: actions,
+            onEdit: (item) => _addAction(existing: item),
+            onDelete: _delete,
           ),
         ],
       ),
-    );
-  }
-
-  void _showStub(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Функція з’явиться в наступних лабах.')),
     );
   }
 }
