@@ -14,6 +14,9 @@ class PreferencesStorage implements KeyValueStorage {
   static const String userKey = 'user_profile';
   static const String sessionKey = 'session_email';
   static const String actionsKey = 'actions';
+  static const String tokenKey = 'api_token';
+  static const String stateKey = 'cached_state';
+  static const String historyKey = 'cached_history';
 
   static Future<PreferencesStorage> create() async {
     final prefs = await SharedPreferences.getInstance();
