@@ -26,11 +26,6 @@ class PlantStateResponse(BaseModel):
     temperature: float
     updated_at: datetime
 
-
-class WaterRequest(BaseModel):
-    amount: float = Field(default=10.0, gt=0, lt=50)
-
-
 class HistoryItem(BaseModel):
     id: int
     event: str

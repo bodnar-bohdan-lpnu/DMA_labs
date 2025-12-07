@@ -1,8 +1,7 @@
-from contextlib import asynccontextmanager
-
+from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlmodel.ext.asyncio.session import create_async_engine
+from typing import AsyncGenerator
 
 from .config import settings
 
@@ -15,7 +14,7 @@ async def init_db() -> None:
         await conn.run_sync(SQLModel.metadata.create_all)
 
 
-@asynccontextmanager
-async def get_session() -> AsyncSession:
-    async with AsyncSession(engine) as session:
+async def get_session() -> AsyncGenerator[AsyncSession, None]:
+    # Keep objects usable after commit to avoid async refresh on attribute access.
+    async with AsyncSession(engine, expire_on_commit=False) as session:
         yield session

@@ -21,6 +21,8 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginPageState extends ConsumerState<LoginPage> {
   late final TextEditingController emailController = TextEditingController();
   late final TextEditingController passwordController = TextEditingController();
+  String? emailError;
+  String? passwordError;
 
   @override
   void dispose() {
@@ -29,15 +31,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.dispose();
   }
 
+  void _validateFields() {
+    setState(() {
+      emailError = validateEmail(emailController.text);
+      passwordError = validatePassword(passwordController.text);
+    });
+  }
+
+  bool _hasInputErrors() {
+    _validateFields();
+    return emailError != null || passwordError != null;
+  }
+
   Future<void> _login() async {
+    if (_hasInputErrors()) return;
     final email = emailController.text.trim();
     final password = passwordController.text;
-    final emailError = validateEmail(email);
-    final passError = validatePassword(password);
-    if (emailError != null || passError != null) {
-      _show(emailError ?? passError!);
-      return;
-    }
     final authCtrl = ref.read(authControllerProvider.notifier);
     final success = await authCtrl.login(email, password);
     final auth = ref.read(authControllerProvider);
@@ -83,18 +92,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 TextField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
+                  onChanged: (_) => _validateFields(),
+                  decoration: InputDecoration(
                     labelText: 'Пошта',
-                    prefixIcon: Icon(Icons.mail_outlined),
+                    prefixIcon: const Icon(Icons.mail_outlined),
+                    errorText: emailError,
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: passwordController,
                   obscureText: true,
-                  decoration: const InputDecoration(
+                  onChanged: (_) => _validateFields(),
+                  decoration: InputDecoration(
                     labelText: 'Пароль',
-                    prefixIcon: Icon(Icons.lock_outline),
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    errorText: passwordError,
                   ),
                 ),
                 const SizedBox(height: 16),

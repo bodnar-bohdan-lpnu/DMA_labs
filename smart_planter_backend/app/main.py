@@ -10,7 +10,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .auth import create_token, get_current_user, hash_password, verify_password
 from .config import settings
-from .db import get_session, init_db
+from .db import engine, get_session, init_db
 from .models import HistoryEntry, PlantState, User
 from .mqtt_client import MqttPublisher
 from .schemas import (
@@ -20,7 +20,6 @@ from .schemas import (
     PlantStateResponse,
     RegisterRequest,
     TokenResponse,
-    WaterRequest,
 )
 
 publisher = MqttPublisher()
@@ -38,23 +37,53 @@ async def ensure_state(session: AsyncSession) -> PlantState:
 
 
 async def decay_loop() -> None:
-    async with get_session() as session:
+    async with AsyncSession(engine) as session:
         while True:
             await asyncio.sleep(settings.decay_interval_seconds)
             state = await ensure_state(session)
+            # Reload from DB to avoid using stale state when other sessions update it.
+            await session.refresh(state)
+            previous_humidity = state.humidity
+            previous_temp = state.temperature
             state.humidity = max(
-                settings.min_humidity, state.humidity - settings.decay_humidity_step
+                settings.min_humidity, previous_humidity - settings.decay_humidity_step
             )
             state.temperature = round(
-                max(5.0, state.temperature - settings.decay_temperature_step), 2
+                max(5.0, previous_temp - settings.decay_temperature_step), 2
             )
             state.updated_at = datetime.utcnow()
             session.add(
                 HistoryEntry(
                     event="decay",
-                    details=f"humidity->{state.humidity:.1f}; temp->{state.temperature:.1f}",
+                    details=(
+                        f"Поступове висихання: волога {previous_humidity:.1f}% → "
+                        f"{state.humidity:.1f}%, t° {previous_temp:.1f}°C → "
+                        f"{state.temperature:.1f}°C"
+                    ),
                 )
             )
+
+            auto_actions = []
+            if state.humidity < settings.maintain_min_humidity:
+                before = state.humidity
+                state.humidity = settings.maintain_min_humidity
+                auto_actions.append(
+                    f"Автополив: {before:.1f}% → {state.humidity:.1f}%"
+                )
+            if state.temperature < settings.maintain_min_temperature:
+                before_t = state.temperature
+                state.temperature = settings.maintain_min_temperature
+                auto_actions.append(
+                    f"Автопідігрів: {before_t:.1f}°C → {state.temperature:.1f}°C"
+                )
+            if auto_actions:
+                session.add(
+                    HistoryEntry(
+                        event="auto_maintain",
+                        details="; ".join(auto_actions),
+                    )
+                )
+
             await session.commit()
             await session.refresh(state)
             publisher.publish_state(state)
@@ -64,7 +93,7 @@ async def decay_loop() -> None:
 async def lifespan(app: FastAPI):
     global decay_task
     await init_db()
-    async with get_session() as session:
+    async with AsyncSession(engine) as session:
         await ensure_state(session)
     publisher.connect()
     decay_task = asyncio.create_task(decay_loop())
@@ -128,17 +157,52 @@ async def get_state(session: AsyncSession = Depends(get_session)) -> PlantStateR
 
 @app.post("/water", response_model=PlantStateResponse)
 async def water(
-    payload: WaterRequest,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> PlantStateResponse:
     state = await ensure_state(session)
-    state.humidity = min(settings.max_humidity, state.humidity + payload.amount)
+    increment = settings.manual_water_step
+    before = state.humidity
+    state.humidity = min(settings.max_humidity, before + increment)
     state.updated_at = datetime.utcnow()
     session.add(
         HistoryEntry(
             event="manual_water",
-            details=f"{user.email} +{payload.amount}%",
+            details=(
+                f"{user.email} підлив(+{increment:.1f}%) — "
+                f"{before:.1f}% → {state.humidity:.1f}%"
+            ),
+        )
+    )
+    await session.commit()
+    await session.refresh(state)
+    publisher.publish_state(state)
+    return PlantStateResponse(
+        humidity=state.humidity,
+        temperature=state.temperature,
+        updated_at=state.updated_at,
+    )
+
+
+@app.post("/heat", response_model=PlantStateResponse)
+async def heat(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PlantStateResponse:
+    state = await ensure_state(session)
+    increment = settings.manual_heat_step
+    before = state.temperature
+    state.temperature = min(
+        settings.max_temperature, round(before + increment, 2)
+    )
+    state.updated_at = datetime.utcnow()
+    session.add(
+        HistoryEntry(
+            event="manual_heat",
+            details=(
+                f"{user.email} підігрів(+{increment:.1f}°C) — "
+                f"{before:.1f}°C → {state.temperature:.1f}°C"
+            ),
         )
     )
     await session.commit()

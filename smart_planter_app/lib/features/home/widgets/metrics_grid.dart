@@ -27,14 +27,21 @@ class MetricsGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth > 600;
-        return GridView.count(
-          crossAxisCount: isWide ? 2 : 1,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: isWide ? 2.6 : 2.3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: metrics,
+        final spacing = 12.0;
+        final columns = isWide ? 3 : 2;
+        final itemWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: metrics
+              .map(
+                (card) => SizedBox(
+                  width: itemWidth,
+                  child: card,
+                ),
+              )
+              .toList(),
         );
       },
     );

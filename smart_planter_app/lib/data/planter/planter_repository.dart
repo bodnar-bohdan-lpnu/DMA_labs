@@ -37,11 +37,11 @@ class PlanterRepository {
     return TelemetryReading.fallback();
   }
 
-  Future<TelemetryReading> water(double amount) async {
+  Future<TelemetryReading> water() async {
+    const waterStep = 8.0;
     if (await connectivity.hasConnection()) {
       final data = await client.post(
         '/water',
-        body: {'amount': amount},
         authorized: true,
       );
       final reading = _stateFromJson(data);
@@ -51,9 +51,30 @@ class PlanterRepository {
     final fallback = TelemetryReading.fallback();
     await localActions.saveActions([
       ...await localActions.fetchActions(),
-      ActionItem.create(title: 'Полив офлайн', note: '+$amount%'),
+      ActionItem.create(title: 'Полив офлайн', note: '+$waterStep%'),
     ]);
     return fallback;
+  }
+
+  Future<TelemetryReading> heat() async {
+    if (await connectivity.hasConnection()) {
+      final data = await client.post(
+        '/heat',
+        authorized: true,
+      );
+      final reading = _stateFromJson(data);
+      await _cacheState(reading);
+      return reading;
+    }
+    final cached = await storage.read(PreferencesStorage.stateKey);
+    if (cached != null) {
+      try {
+        final map = jsonDecode(cached) as Map<String, dynamic>;
+        final state = TelemetryReading.fromJson(map);
+        return state;
+      } catch (_) {}
+    }
+    return TelemetryReading.fallback();
   }
 
   Future<List<ActionItem>> fetchHistory() async {
@@ -62,19 +83,21 @@ class PlanterRepository {
       final items = _historyFromJson(data);
       final local = await localActions.fetchActions();
       if (local.isNotEmpty) items.insertAll(0, local);
+      final limited = _takeLatest(items);
       await storage.write(
         PreferencesStorage.historyKey,
-        ActionItem.encodeList(items),
+        ActionItem.encodeList(limited),
       );
-      return items;
+      return limited;
     }
     final cached = await storage.read(PreferencesStorage.historyKey);
     final local = await localActions.fetchActions();
     if (cached != null) {
       final history = ActionItem.decodeList(cached);
-      return local.isNotEmpty ? [...local, ...history] : history;
+      final merged = local.isNotEmpty ? [...local, ...history] : history;
+      return _takeLatest(merged);
     }
-    return local;
+    return _takeLatest(local);
   }
 
   TelemetryReading _stateFromJson(Map<String, dynamic> json) {
@@ -97,7 +120,7 @@ class PlanterRepository {
         .map(
           (e) => ActionItem(
             id: e['id'].toString(),
-            title: e['event'] as String? ?? 'Подія',
+            title: _titleForEvent(e['event'] as String?),
             note: e['details'] as String? ?? '',
             createdAt:
                 DateTime.tryParse((e['created_at'] as String?) ?? '') ??
@@ -116,5 +139,25 @@ class PlanterRepository {
         'updated_at': reading.updatedAt.toIso8601String(),
       }),
     );
+  }
+
+  String _titleForEvent(String? raw) {
+    switch (raw) {
+      case 'manual_water':
+        return 'Полив вручну';
+      case 'manual_heat':
+        return 'Підігрів';
+      case 'decay':
+        return 'Природне зниження';
+      case 'auto_maintain':
+        return 'Автопідтримка';
+      default:
+        return raw ?? 'Подія';
+    }
+  }
+
+  List<ActionItem> _takeLatest(List<ActionItem> items, {int limit = 20}) {
+    if (items.length <= limit) return items;
+    return items.take(limit).toList();
   }
 }

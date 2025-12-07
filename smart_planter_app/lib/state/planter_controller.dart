@@ -92,7 +92,13 @@ class PlanterController extends StateNotifier<PlanterState> {
   }
 
   Future<void> water() async {
-    final reading = await _repo.water(8);
+    final reading = await _repo.water();
+    final history = await _repo.fetchHistory();
+    state = state.copyWith(reading: reading, history: history);
+  }
+
+  Future<void> heat() async {
+    final reading = await _repo.heat();
     final history = await _repo.fetchHistory();
     state = state.copyWith(reading: reading, history: history);
   }

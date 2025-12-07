@@ -30,7 +30,7 @@ class HomePage extends ConsumerWidget {
       reading: planter.reading,
       actions: planter.history,
       onWater: () => planterCtrl.water(),
-      onAddNote: () => _handleNote(context, planterCtrl),
+      onHeat: () => planterCtrl.heat(),
       onEdit: (item) => _handleNote(context, planterCtrl, existing: item),
       onDelete: (item) => planterCtrl.deleteNote(item.id),
       onFlashToggle: () async {

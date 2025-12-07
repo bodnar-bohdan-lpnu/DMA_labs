@@ -28,13 +28,13 @@ class MetricCard extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            height: 44,
-            width: 44,
+            height: 40,
+            width: 40,
             decoration: BoxDecoration(
               color: const Color(0xFFE8F3F1),
               borderRadius: BorderRadius.circular(12),
@@ -45,6 +45,7 @@ class MetricCard extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   title,
@@ -52,7 +53,7 @@ class MetricCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   '$value $unit',
                   style: Theme.of(

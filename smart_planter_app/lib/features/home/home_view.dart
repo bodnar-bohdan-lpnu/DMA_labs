@@ -16,7 +16,7 @@ class HomeView extends StatelessWidget {
     required this.reading,
     required this.actions,
     required this.onWater,
-    required this.onAddNote,
+    required this.onHeat,
     required this.onEdit,
     required this.onDelete,
     required this.onFlashToggle,
@@ -28,7 +28,7 @@ class HomeView extends StatelessWidget {
   final TelemetryReading reading;
   final List<ActionItem> actions;
   final VoidCallback onWater;
-  final VoidCallback onAddNote;
+  final VoidCallback onHeat;
   final void Function(ActionItem) onEdit;
   final void Function(ActionItem) onDelete;
   final VoidCallback onFlashToggle;
@@ -81,7 +81,7 @@ class HomeView extends StatelessWidget {
           const SizedBox(height: 20),
           MetricsGrid(reading: reading),
           const SizedBox(height: 16),
-          QuickActionsCard(onWater: onWater, onAddNote: onAddNote),
+          QuickActionsCard(onWater: onWater, onHeat: onHeat),
           const SizedBox(height: 14),
           HistoryList(items: actions, onEdit: onEdit, onDelete: onDelete),
         ],

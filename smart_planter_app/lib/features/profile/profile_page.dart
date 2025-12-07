@@ -50,7 +50,6 @@ class ProfilePage extends ConsumerWidget {
             const SizedBox(height: 18),
             const InfoRow(label: 'Локація', value: 'Кімната біля вікна'),
             const InfoRow(label: 'Тип рослини', value: 'Монстера'),
-            const InfoRow(label: 'Режим поливу', value: 'Авто раз на 2 дні'),
             const Spacer(),
             ElevatedButton.icon(
               icon: const Icon(Icons.exit_to_app),

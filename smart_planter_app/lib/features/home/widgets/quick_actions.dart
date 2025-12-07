@@ -5,12 +5,12 @@ import '../../../widgets/primary_button.dart';
 class QuickActionsCard extends StatelessWidget {
   const QuickActionsCard({
     required this.onWater,
-    required this.onAddNote,
+    required this.onHeat,
     super.key,
   });
 
   final VoidCallback onWater;
-  final VoidCallback onAddNote;
+  final VoidCallback onHeat;
 
   @override
   Widget build(BuildContext context) {
@@ -49,9 +49,9 @@ class QuickActionsCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: PrimaryButton(
-                  label: 'Додати запис',
-                  icon: Icons.edit_note,
-                  onPressed: onAddNote,
+                  label: 'Підняти температуру',
+                  icon: Icons.thermostat,
+                  onPressed: onHeat,
                 ),
               ),
             ],
